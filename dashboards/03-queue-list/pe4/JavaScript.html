@@ -44,12 +44,14 @@ function dash(v) { return (v && v !== '' && v !== 0 && v !== -1) ? v : '—'; }
 // ── Linehaul status helpers ────────────────────────────────────────────
 // Status na estação (montado pelo Code.gs a partir da fila): 50=Na Fila, 60=Descarregando (ocupando doca)
 function lhStatusLabel(s) {
-  return { 50: 'transit', 60: 'unloading' }[s] || 'other';
+  return { 40: 'transit', 50: 'transit', 60: 'unloading' }[s] || 'other';   // Trânsito (40) aparece junto com Na Fila
 }
 function lhStatusPill(s) {
   switch (s) {
+    case 40: return `<span class="st-pill" style="color:#F97316;background:rgba(249,115,22,.12);border-color:rgba(249,115,22,.4)">🚚 Trânsito</span>`;
     case 50: return `<span class="st-pill st-pending">⏳ Na Fila</span>`;
     case 60: return `<span class="st-pill st-occupied">📦 Descarregando</span>`;
+    case 70: return `<span class="st-pill" style="color:var(--teal);background:rgba(20,184,166,.12);border-color:rgba(20,184,166,.4)">✅ Descarregado</span>`;
     default: return `<span class="st-pill" style="color:var(--muted)">—</span>`;
   }
 }
@@ -62,6 +64,7 @@ function queueStatusPill(s) {
     case 2: return `<span class="st-pill st-assigned">📍 Atribuído</span>`;
     case 3: return `<span class="st-pill st-occupied">🚛 Ocupado</span>`;
     case 5: return `<span class="st-pill st-hold">⏸ Em Espera</span>`;
+    case 4: return `<span class="st-pill" style="color:var(--muted)">✔ Liberado</span>`;
     default: return `<span class="st-pill" style="color:var(--muted)">—</span>`;
   }
 }
@@ -69,8 +72,11 @@ function queueStatusPill(s) {
 // ── Modal ──────────────────────────────────────────────────────────────
 function fmtTs2(ts) {
   if (!ts || ts === 0) return '—';
-  return new Date(ts * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(ts * 1000), hoje = new Date();
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === hoje.toDateString() ? hora : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hora;
 }
+function escH(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function fmtKg(grams) {
   if (!grams) return '—';
   const kg = grams / 1000;
@@ -79,14 +85,14 @@ function fmtKg(grams) {
     : kg.toFixed(1).replace('.', ',') + ' kg';
 }
 function stationStatusLabel(s) {
-  return { 10:'Planejado', 20:'Aguardando', 30:'Carregando', 40:'Em Trânsito', 50:'Na Fila', 60:'Descarregando', 70:'Finalizado' }[s] || `Status ${s}`;
+  return { 0:'Saiu', 10:'Planejado', 20:'Aguardando', 30:'Carregando', 40:'Trânsito', 50:'Na Fila', 60:'Descarregando', 70:'Finalizado' }[s] || `Status ${s}`;
 }
 function stationStatusColor(s) {
-  return { 40:'var(--yellow)', 50:'var(--blue)', 60:'var(--green)', 70:'var(--muted)' }[s] || 'var(--muted)';
+  return { 40:'#F97316', 50:'var(--blue)', 60:'var(--green)', 70:'var(--muted)' }[s] || 'var(--muted)';
 }
 
 function openTripModal(tripNumber) {
-  const trip  = allItems.find(t => t.trip_number === tripNumber);
+  const trip  = allItems.find(t => t.trip_number === tripNumber) || descarregadosItems.find(t => t.trip_number === tripNumber);
   if (!trip) return;
   const qi    = queueMap[tripNumber];
   const det   = qi?._trip_detail || {};
@@ -107,6 +113,7 @@ function openTripModal(tripNumber) {
     <div class="route-station ${label}">
       <div class="rs-label">${label === 'origin' ? '📤 Origem' : '📥 Destino (aqui)'}</div>
       <div class="rs-name">${s.station_name || '—'}</div>
+      ${s.primeira_origem ? `<div class="mkpi-sub" style="margin-top:-2px">1ª origem: ${s.primeira_origem}</div>` : ''}
       <div class="rs-row">
         <div class="rs-item">
           <span class="rs-item-label">ATA</span>
@@ -141,15 +148,27 @@ function openTripModal(tripNumber) {
       <div class="ops-step-time">${fmtTs2(ts)}</div>
     </div>`;
   }
+  // Dois blocos: o que aconteceu na unidade de onde a LT saiu (a parada anterior) e o que aconteceu aqui
   const opsHtml = origin ? `
-    <div>
-      <div class="modal-section-title">⏱ Operação na Origem</div>
-      <div class="ops-timeline">
-        ${opsStep('Início Carga',  '📦', origin.loading_time, !!origin.loading_time)}
-        ${opsStep('Fim Carga',     '✅', origin.loaded_time,  !!origin.loaded_time)}
-        ${opsStep('Lacrado',       '🔒', origin.seal_time,    !!origin.seal_time)}
-        ${opsStep('Partiu',        '🚛', origin.atd,          !!origin.atd)}
-        ${opsStep('Chegou aqui',   '📍', dest?.ata,           !!dest?.ata)}
+    <div class="ops-wrap">
+      <div class="ops-bloco">
+        <div class="modal-section-title">📤 Na origem · ${escH(origin.station_name || '—')}</div>
+        ${origin.primeira_origem ? `<div class="ops-nota">LT começou em ${escH(origin.primeira_origem)} · horários da última parada antes daqui</div>` : '<div class="ops-nota">horários da unidade de onde a LT saiu</div>'}
+        <div class="ops-timeline">
+          ${opsStep('Início carga', '📦', origin.loading_time, !!origin.loading_time)}
+          ${opsStep('Fim carga',    '✅', origin.loaded_time,  !!origin.loaded_time)}
+          ${opsStep('Lacrado',      '🔒', origin.seal_time,    !!origin.seal_time)}
+          ${opsStep('Saiu de lá',   '🚛', origin.atd,          !!origin.atd)}
+        </div>
+      </div>
+      <div class="ops-bloco ops-aqui">
+        <div class="modal-section-title">📥 Aqui · ${escH(dest?.station_name || 'SoC')}</div>
+        <div class="ops-nota">horários desta unidade</div>
+        <div class="ops-timeline">
+          ${opsStep('Chegou',       '📍', dest?.chegada || dest?.ata, !!(dest?.chegada || dest?.ata))}
+          ${opsStep('Deslacrado',   '🔓', dest?.unseal_time,   !!dest?.unseal_time)}
+          ${opsStep('Fim descarga', '🏁', dest?.unloaded_time, !!dest?.unloaded_time)}
+        </div>
       </div>
     </div>` : '';
 
@@ -205,12 +224,12 @@ function openTripModal(tripNumber) {
         <div class="mkpi">
           <div class="mkpi-label">TOs Carregados</div>
           <div class="mkpi-val" style="color:var(--blue)">${(origin?.load_quantity||qi?.order_quantity||0).toLocaleString('pt-BR')}</div>
-          <div class="mkpi-sub">na origem</div>
+          <div class="mkpi-sub">${origin?.pacotes ? origin.pacotes.toLocaleString('pt-BR') + ' pacotes' : (origin?.load_quantity ? 'TOs vindas para cá' : 'na origem')}</div>
         </div>
-        <div class="mkpi">
-          <div class="mkpi-label">TOs Descarg.</div>
+        <div class="mkpi mkpi-click" onclick="toggleTOs()" title="Ver as TOs descarregadas">
+          <div class="mkpi-label">TOs Descarg. <span style="opacity:.7">▾ ver</span></div>
           <div class="mkpi-val" style="color:var(--green)">${(dest?.unload_quantity||0).toLocaleString('pt-BR')}</div>
-          <div class="mkpi-sub">até agora</div>
+          <div class="mkpi-sub">${dest?.unload_last ? 'última às ' + new Date(dest.unload_last * 1000).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : 'até agora'}</div>
         </div>
         <div class="mkpi">
           <div class="mkpi-label">Peso Total</div>
@@ -223,11 +242,47 @@ function openTripModal(tripNumber) {
           <div class="mkpi-sub">desde chegada</div>
         </div>
       </div>
+      <div id="tosBox" style="display:none"></div>
       ${breakdownHtml}
       ${opsHtml}
       ${dockHtml}
     </div>`;
   document.getElementById('tripModal').style.display = 'flex';
+  tosAtual = { lt: qi?.route_info?.lh_trip_number || '', placa: trip.vehicle_number || qi?.route_info?.vehicle_number || '', entrada: qi?.add_to_queue_time || 0, lista: null };
+}
+
+// ── TOs descarregadas (clique no card) ─────────────────────────────────
+let tosAtual = null;
+function toggleTOs() {
+  const box = document.getElementById('tosBox');
+  if (!box || !tosAtual) return;
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  if (tosAtual.lista) { renderTOs(); return; }
+  box.innerHTML = '<div class="modal-section-title">📦 TOs descarregadas</div><div class="mkpi-sub" style="padding:8px 0">Carregando…</div>';
+  const pedido = tosAtual;
+  google.script.run
+    .withSuccessHandler(json => { if (pedido !== tosAtual) return; try { tosAtual.lista = JSON.parse(json).lista || []; } catch (e) { tosAtual.lista = []; } renderTOs(); })
+    .withFailureHandler(err => { box.innerHTML = '<div class="mkpi-sub" style="color:var(--red)">Não foi possível carregar: ' + err.message + '</div>'; })
+    .getTOsDescarregadas(pedido.lt, pedido.placa, pedido.entrada);
+}
+function renderTOs(filtro) {
+  const box = document.getElementById('tosBox');
+  const q = String(filtro || '').trim().toUpperCase();
+  const lista = (tosAtual.lista || []).filter(x => !q || (x[1] + ' ' + x[2]).toUpperCase().indexOf(q) >= 0);
+  const hora = t => t ? new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const kg = g => g ? (g / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg' : '—';
+  box.innerHTML = `
+    <div class="modal-section-title" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <span>📦 TOs descarregadas — ${(tosAtual.lista || []).length.toLocaleString('pt-BR')}</span>
+      <input class="tos-busca" placeholder="Buscar TO ou operador" value="${escH(filtro || '')}" oninput="renderTOs(this.value)">
+    </div>
+    ${lista.length ? `<div class="tos-wrap"><table class="tos-tab">
+      <thead><tr><th>#</th><th>TO</th><th>Recebida</th><th>Operador</th><th style="text-align:right">Peso</th></tr></thead>
+      <tbody>${lista.map((x, i) => `<tr><td>${i + 1}</td><td class="mono">${escH(x[1]) || '—'}</td><td>${hora(x[0])}</td><td>${escH(x[2]) || '—'}</td><td style="text-align:right">${kg(x[3])}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<div class="mkpi-sub" style="padding:8px 0">Nenhuma TO encontrada.</div>'}`;
+  const inp = box.querySelector('.tos-busca');
+  if (filtro != null && inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
 }
 
 function closeTripModal() {
@@ -244,6 +299,7 @@ function getDestStation(trip) {
 
 // ── Queue map (fonte secundária) ───────────────────────────────────────
 let queueMap = {}; // trip_number → queue_item
+let descarregadosItems = []; // veículos já descarregados no dia (aba Operacional)
 
 // Alguns itens da queue ainda não têm lh_trip_number (chegaram mas não foram vinculados
 // a uma viagem formal ainda) — usamos o queue_number como identificador alternativo pra
@@ -268,12 +324,13 @@ function tripPackages(trip, q) {
 
 function getQueueInfo(trip) {
   const q = queueMap[trip.trip_number];
-  if (!q) return { waitMins: null, onHoldTime: 0, orderQty: tripPackages(trip), assignedDock: '—', occupiedDock: '—', queueStatus: null };
+  if (!q) return { waitMins: null, onHoldTime: 0, orderQty: tripPackages(trip), assignedDock: '—', perfil: '—', occupiedDock: '—', queueStatus: null };
   return {
     waitMins:    q.waiting_time    || 0,
     onHoldTime:  q.on_hold_time    || 0,
     orderQty:    tripPackages(trip, q),
     assignedDock: q.assigned_dock_name || '—',
+    perfil:       q.perfil || '—',
     occupiedDock: q.occupied_dock_name || '—',
     queueStatus:  q.queue_status,
   };
@@ -290,6 +347,65 @@ let pageSize     = 25;
 let lastAt       = null;
 
 // ── Tabs ────────────────────────────────────────────────────────────────
+// Turno do item: descarregados → pela hora do fim da descarga; demais → pela chegada (ou ETA)
+function turnoItem(trip) {
+  const d = getDestStation(trip);
+  return d?.trip_station_status === 70 && d?.unloaded_time ? turnoDe(d.unloaded_time) : turnoDe(d?.ata || d?.eta || 0);
+}
+
+// Operacional: seletor de turno (Todos · T1 · T2 · T3) com veículos e pacotes de cada um
+let opTurno = 'all';
+function buildOpTurnos() {
+  const grupos = [['all', 'Todos', ''], ['T1', 'T1', '06–14h'], ['T2', 'T2', '14–22h'], ['T3', 'T3', '22–06h']];
+  const resumo = k => {
+    const its = k === 'all' ? descarregadosItems : descarregadosItems.filter(t => turnoItem(t) === k);
+    return { n: its.length, pac: its.reduce((s, t) => s + (getQueueInfo(t).orderQty || 0), 0) };
+  };
+  document.getElementById('opTurnos').innerHTML = '<span class="op-turnos-lbl">Turno</span>' + grupos.map(([k, nome, faixa]) => {
+    const r = resumo(k);
+    return `<button class="op-turno-btn ${k !== 'all' ? 'turno-' + k : ''} ${opTurno === k ? 'active' : ''}" onclick="opTurno='${k}';currentPage=1;render()">
+      <span class="op-turno-nome">${nome}</span>
+      <span class="op-turno-num">${r.n} veículo${r.n !== 1 ? 's' : ''} · ${fmtNum(r.pac)} pcts</span></button>`;
+  }).join('');
+}
+
+// Operacional: recebidos por perfil (coluna Perfil da sheet); clicar filtra a tabela
+const OP_PERFIS = [
+  { k: 'Transbordo', cor: '#F97316' },
+  { k: 'LMH',        cor: '#60A5FA' },
+  { k: 'Reversa',    cor: '#A78BFA' },
+  { k: 'First Mile', cor: '#22C55E' },
+];
+let opPerfil = '';
+const perfilDe = t => (queueMap[t.trip_number]?.perfil || '').trim();
+function buildOpPerfis(itensTurno) {
+  document.getElementById('opPerfis').innerHTML = OP_PERFIS.map(p => {
+    const its = itensTurno.filter(t => perfilDe(t).toLowerCase() === p.k.toLowerCase());
+    const pac = its.reduce((s, t) => s + (getQueueInfo(t).orderQty || 0), 0);
+    return `<div class="stat op-perfil ${opPerfil === p.k ? 'active' : ''}" style="--pc:${p.cor}" onclick="opPerfil = opPerfil === '${p.k}' ? '' : '${p.k}'; currentPage = 1; render()" title="Filtrar a tabela por ${p.k}">
+      <div class="stat-label">${p.k}</div>
+      <div class="stat-value" style="color:${p.cor}">${its.length}</div>
+      <div class="stat-sub">${fmtNum(pac)} pacotes</div></div>`;
+  }).join('');
+}
+
+function opItensTurno() { return opTurno === 'all' ? descarregadosItems : descarregadosItems.filter(t => turnoItem(t) === opTurno); }
+function buildOpKPIs(items) {
+  const dest = t => getDestStation(t) || {};
+  const pac  = items.reduce((s, t) => s + (getQueueInfo(t).orderQty || 0), 0);
+  const tos  = items.reduce((s, t) => s + (dest(t).unload_quantity || 0), 0);
+  const tempos = items.map(t => dest(t).ata && dest(t).unloaded_time ? (dest(t).unloaded_time - dest(t).ata) / 60 : null).filter(m => m != null && m >= 0);
+  const ult  = items.reduce((b, t) => (dest(t).unloaded_time || 0) > (b ? dest(b).unloaded_time || 0 : 0) ? t : b, null);
+  const nome = { all: 'no dia operacional', T1: 'no T1 (06–14h)', T2: 'no T2 (14–22h)', T3: 'no T3 (22–06h)' }[opTurno];
+  document.getElementById('oVeic').textContent    = items.length;
+  document.getElementById('oVeicSub').textContent = nome;
+  document.getElementById('oPac').textContent     = fmtNum(pac);
+  document.getElementById('oTos').textContent     = tos ? fmtNum(tos) : '—';
+  document.getElementById('oMedio').textContent   = tempos.length ? fmtWait(Math.round(tempos.reduce((a, b) => a + b, 0) / tempos.length)) : '—';
+  document.getElementById('oUlt').textContent     = ult ? new Date(dest(ult).unloaded_time * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  document.getElementById('oUltSub').textContent  = ult ? (ult.vehicle_number || '—') + ' · ' + (ult.driver_name || '').split(' ').slice(0, 2).join(' ') : '—';
+}
+
 function buildTabs() {
   const counts = { all: allItems.length, transit: 0, unloading: 0 };
   allItems.forEach(trip => {
@@ -338,10 +454,16 @@ function buildKPIs() {
 // ── Filtered / sorted items ────────────────────────────────────────────
 function filteredItems() {
   if (activeFilter === 'all') return allItems;
+  if (activeFilter === 'op') return opItensTurno().filter(t => !opPerfil || perfilDe(t).toLowerCase() === opPerfil.toLowerCase());   // Operacional: veículos já descarregados no dia
   return allItems.filter(t => lhStatusLabel(getDestStation(t)?.trip_station_status) === activeFilter);
 }
 
 function sortedItems(items) {
+  // Operacional: ordem padrão = fim da descarga mais recente primeiro
+  if (activeFilter === 'op' && sortCol === 'trip_arrived') {
+    const fim = t => getDestStation(t)?.unloaded_time || 0;
+    return [...items].sort((a, b) => fim(b) - fim(a));
+  }
   return [...items].sort((a, b) => {
     let av, bv;
     // Campos string diretos do trip
@@ -383,9 +505,9 @@ function sortedItems(items) {
       return sortAsc ? av - bv : bv - av;
     }
     // Campos da queue (secundários)
-    if (['waiting_time','on_hold_time','order_quantity','assigned_dock_name','occupied_dock_name','queue_status'].includes(sortCol)) {
+    if (['waiting_time','on_hold_time','order_quantity','assigned_dock_name','perfil','occupied_dock_name','queue_status'].includes(sortCol)) {
       const qa = queueMap[a.trip_number], qb = queueMap[b.trip_number];
-      if (['assigned_dock_name','occupied_dock_name'].includes(sortCol)) {
+      if (['assigned_dock_name','perfil','occupied_dock_name'].includes(sortCol)) {
         av = (qa?.[sortCol] || '').toLowerCase(); bv = (qb?.[sortCol] || '').toLowerCase();
         return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
       }
@@ -398,8 +520,14 @@ function sortedItems(items) {
 }
 
 // ── Main table ──────────────────────────────────────────────────────────
+// Turno pela hora de chegada (ou ETA): T1 06–14 · T2 14–22 · T3 22–06
+function turnoDe(ts) {
+  if (!ts) return '';
+  const h = new Date(ts * 1000).getHours();
+  return h >= 6 && h < 14 ? 'T1' : h >= 14 && h < 22 ? 'T2' : 'T3';
+}
 function buildMainTable(items) {
-  if (allItems.length === 0) {
+  if ((activeFilter === 'op' ? items.length : allItems.length) === 0) {
     document.getElementById('mainTable').style.display     = 'none';
     document.getElementById('emptyMsg').style.display      = '';
     document.getElementById('paginationBar').style.display = 'none';
@@ -434,8 +562,10 @@ function buildMainTable(items) {
                         || '—';
     const eta         = dest?.eta  ? fmtTs(dest.eta)  : '—';
     const ata         = dest?.ata  || 0;
-    const arrivedMins = ata > 0 ? Math.floor((Date.now()/1000 - ata)/60) : null;
+    const fimTs       = dest?.trip_station_status === 70 && dest?.unloaded_time ? dest.unloaded_time : Date.now()/1000;
+    const arrivedMins = ata > 0 ? Math.floor((fimTs - ata)/60) : null;
     const onHold      = qi.onHoldTime ? fmtTs(qi.onHoldTime) : '—';
+    const turno       = turnoItem(trip);
 
     return `<tr onclick="openTripModal('${trip.trip_number}')" title="Ver detalhes da viagem">
       <td style="font-family:monospace;font-size:12px">${trip.vehicle_number || '—'}</td>
@@ -444,11 +574,12 @@ function buildMainTable(items) {
       <td style="font-size:11px;color:var(--muted)">${origin}</td>
       <td style="font-size:11px;color:var(--blue)">${eta}</td>
       <td>${arrivedMins !== null ? `<span class="${waitClass(arrivedMins)}">${fmtWait(arrivedMins)}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${turno ? `<span class="turno-pill turno-${turno}">${turno}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
       <td>${qi.waitMins ? `<span class="${waitClass(qi.waitMins)}">${fmtWait(qi.waitMins)}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
       <td style="font-size:11px;color:var(--muted)">${onHold}</td>
       <td style="text-align:right;font-family:monospace;font-weight:700">${fmtNum(qi.orderQty)}</td>
       <td style="font-weight:600">${trip.driver_name || '—'}</td>
-      <td style="font-size:11px;color:var(--purple);font-weight:600">${qi.assignedDock}</td>
+      <td style="font-size:11px;color:var(--purple);font-weight:600">${escH(qi.perfil)}</td>
       <td style="font-size:11px;color:var(--green);font-weight:600">${qi.occupiedDock}</td>
       <td>${lhStatusPill(dest?.trip_station_status)}</td>
       <td>${queueStatusPill(qi.queueStatus)}</td>
@@ -529,8 +660,74 @@ document.getElementById('waitSortBtn').addEventListener('click', () => {
 });
 
 // ── Render ──────────────────────────────────────────────────────────────
+// ── Operacional (visão para TV): um cartão por situação, igual à aba Operacional do Stage IN ─────
+const OP_GRUPOS = [
+  { key: 40, nome: 'Em trânsito',   cor: '#F97316', glow: 'rgba(249,115,22,', vazio: 'Nenhum veículo a caminho' },
+  { key: 50, nome: 'Na fila',       cor: '#f59e0b', glow: 'rgba(245,158,11,', vazio: 'Nenhum veículo na fila' },
+  { key: 60, nome: 'Descarregando', cor: '#22c55e', glow: 'rgba(34,197,94,',  vazio: 'Nenhum veículo na doca' },
+];
+function buildOperacional() {
+  const agora = Math.floor(Date.now() / 1000);
+  const html = OP_GRUPOS.map(g => {
+    const itens = allItems.filter(t => getDestStation(t)?.trip_station_status === g.key);
+    const linhas = itens.map(t => {
+      const d = getDestStation(t) || {}, q = getQueueInfo(t);
+      // trânsito: quanto falta para o ETA; fila/doca: há quanto tempo chegou
+      const min = g.key === 40 ? (d.eta ? Math.round((d.eta - agora) / 60) : null)
+                               : (d.ata ? Math.round((agora - d.ata) / 60) : null);
+      return { t, d, q, min };
+    }).sort((a, b) => g.key === 40 ? ((a.min ?? 1e9) - (b.min ?? 1e9)) : ((b.min ?? -1) - (a.min ?? -1)));
+    const pacotes = itens.reduce((s, t) => s + (getQueueInfo(t).orderQty || 0), 0);
+    const pico = linhas.length ? linhas[0].min : null;
+    const tempoTxt = m => m == null ? '—' : (g.key === 40 && m < 0 ? 'atrasado ' + fmtWait(-m) : fmtWait(Math.max(m, 0)) || '0min');
+    const tempoCls = m => g.key === 40 ? (m == null ? '' : m < 0 ? 'wait-crit' : m < 60 ? 'wait-ok' : '') : waitClass(m);
+    const rows = linhas.slice(0, 12).map((x, i) => {
+      const doca = x.q.occupiedDock !== '—' ? x.q.occupiedDock : x.q.assignedDock;
+      return `<div class="op-fifo-row" onclick="openTripModal('${x.t.trip_number}')" style="cursor:pointer">
+        <span class="op-fifo-rank">${i + 1}</span>
+        <div class="op-fifo-info">
+          <div class="op-fifo-rua">${escH(x.t.vehicle_number || '—')} <span class="op-fifo-lt">${escH(x.t.trip_number)}</span></div>
+          <div class="op-fifo-sub">
+            <span>${escH(x.t.pre_station_name && x.t.pre_station_name !== '—' ? x.t.pre_station_name : x.t.agency_name || '—')}</span>
+            <span><strong>${fmtNum(x.q.orderQty)}</strong> pcts</span>
+            ${doca && doca !== '—' ? `<span>${escH(doca)}</span>` : ''}
+          </div>
+        </div>
+        <span class="op-fifo-aging ${tempoCls(x.min)}">${tempoTxt(x.min)}</span>
+      </div>`;
+    }).join('');
+    return `<div class="op-zone-card" style="border-top-color:${g.cor}">
+      <div class="op-zone-hdr" style="background:${g.glow}0.08);border-bottom:1px solid ${g.cor}33">
+        <span class="op-zone-name" style="color:${g.cor}">${g.nome}</span>
+        <span class="op-zone-pill" style="background:${g.glow}0.15);color:${g.cor};border:1px solid ${g.cor}33">${itens.length} veículo${itens.length !== 1 ? 's' : ''}</span>
+      </div>
+      <div class="op-kpis-grid">
+        <div class="op-kpi"><div class="op-kpi-val" style="color:${g.cor}">${itens.length}</div><div class="op-kpi-lbl">Veículos</div></div>
+        <div class="op-kpi"><div class="op-kpi-val" style="color:var(--purple)">${fmtNum(pacotes)}</div><div class="op-kpi-lbl">Pacotes</div></div>
+        <div class="op-kpi"><div class="op-kpi-val ${tempoCls(pico)}">${pico == null ? '—' : tempoTxt(pico)}</div><div class="op-kpi-lbl">${g.key === 40 ? 'Próxima chegada' : 'Maior tempo'}</div></div>
+      </div>
+      <div class="op-fifo-list">
+        <div class="op-fifo-list-hdr">⚡ ${g.key === 40 ? 'Ordem de chegada (ETA)' : 'FIFO — maior tempo primeiro'}</div>
+        ${rows || `<div style="padding:14px;color:var(--muted);font-size:12px">${g.vazio}</div>`}
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('opGrid').innerHTML = html;
+}
+
 function render() {
   buildTabs();
+  const op = activeFilter === 'op';
+  document.getElementById('opGrid').style.display = 'none';
+  document.querySelector('.stats').style.display = op ? 'none' : '';
+  document.querySelector('.table-toolbar').style.display = op ? 'none' : '';
+  document.getElementById('mainWrap').style.display = '';
+  document.getElementById('mainTable').classList.toggle('sem-turno', !op);   // Turno só no Operacional
+  // Operacional: cartões no topo e, embaixo, a tabela com todos os veículos
+  document.getElementById('opTurnos').style.display = op ? '' : 'none';
+  document.getElementById('opStats').style.display = op ? '' : 'none';
+  document.getElementById('opPerfis').style.display = op ? '' : 'none';
+  if (op) { const its = filteredItems(); buildOpTurnos(); buildOpKPIs(its); buildOpPerfis(opItensTurno()); buildMainTable(its); return; }
   buildKPIs();
   buildMainTable(filteredItems());
 }
@@ -551,7 +748,13 @@ async function loadData() {
     lastAt = tData.fetchedAt;
 
     // Constrói mapa da queue (lh_trip_number → queue_item)
-    buildQueueMap(qData.list || []);
+    buildQueueMap((qData.list || []).concat(data.descarregados || []));
+    descarregadosItems = (data.descarregados || []).map(q => {
+      const det = q._trip_detail;
+      return { trip_number: queueKey(q), vehicle_number: q.route_info?.vehicle_number || '—', driver_name: q.route_info?.driver_name || '—',
+               vehicle_type_name: det?.vehicle_type_name || '—', pre_station_name: det?.pre_station_name || '—',
+               agency_name: q.route_info?.agency_name || '', trip_name: q.route_info?.trip_name || '', trip_station: det?.trip_station || null, _fromQueue: true };
+    });
 
     // Fonte primária: trips (vazia nesta planilha)
     const tripNums = new Set((tData.list || []).map(t => t.trip_number));

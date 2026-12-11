@@ -30,6 +30,7 @@
   <button class="zone-tab active"      data-filter="all">Todos <span class="tab-count" id="tc-all">—</span></button>
   <button class="zone-tab t-pending"   data-filter="transit">Na Fila <span class="tab-count" id="tc-transit">—</span></button>
   <button class="zone-tab t-occupied"  data-filter="unloading">Descarregando <span class="tab-count" id="tc-unloading">—</span></button>
+  <button class="zone-tab tab-op-btn"  data-filter="op">📺 Operacional</button>
 </div>
 
 <!-- KPIs -->
@@ -53,8 +54,20 @@
   <span class="table-count" id="tableCount"></span>
 </div>
 
+<!-- Operacional (visão para TV) -->
+<div class="op-grid" id="opGrid" style="display:none"></div>
+<div class="op-turnos" id="opTurnos" style="display:none"></div>
+<div class="stats op-stats" id="opStats" style="display:none">
+  <div class="stat"><div class="stat-label">Veículos Recebidos</div><div class="stat-value" id="oVeic" style="color:var(--blue)">—</div><div class="stat-sub" id="oVeicSub">descarregados</div></div>
+  <div class="stat"><div class="stat-label">Total Pacotes</div><div class="stat-value" id="oPac" style="color:var(--teal)">—</div><div class="stat-sub">recebidos</div></div>
+  <div class="stat"><div class="stat-label">TOs Descarregadas</div><div class="stat-value" id="oTos" style="color:var(--purple)">—</div><div class="stat-sub">transfer orders</div></div>
+  <div class="stat"><div class="stat-label">Tempo Médio</div><div class="stat-value" id="oMedio" style="color:var(--yellow)">—</div><div class="stat-sub">chegada → fim da descarga</div></div>
+  <div class="stat"><div class="stat-label">Último Recebido</div><div class="stat-value" id="oUlt" style="color:var(--green)">—</div><div class="stat-sub" id="oUltSub">—</div></div>
+</div>
+<div class="op-perfis" id="opPerfis" style="display:none"></div>
+
 <!-- Table -->
-<div class="table-wrap">
+<div class="table-wrap" id="mainWrap">
   <div class="empty" id="emptyMsg">
     <h2>⏳ Carregando planilha...</h2>
     <p>Lendo a aba <b>Inbound Queue List]</b>.</p>
@@ -68,11 +81,12 @@
         <th data-col="trip_origin">Origem da LT <span class="sa"></span></th>
         <th data-col="trip_eta">ETA <span class="sa"></span></th>
         <th data-col="trip_arrived" class="sorted">Tempo desde a Chegada <span class="sa">↓</span></th>
+        <th>Turno</th>
         <th data-col="waiting_time">Tempo de Espera <span class="sa"></span></th>
         <th data-col="on_hold_time">Tempo em Espera <span class="sa"></span></th>
         <th data-col="order_quantity" style="text-align:right">Pacotes Pendentes <span class="sa"></span></th>
         <th data-col="driver_name">Nome do Motorista <span class="sa"></span></th>
-        <th data-col="assigned_dock_name">Doca Atribuída <span class="sa"></span></th>
+        <th data-col="perfil">Perfil <span class="sa"></span></th>
         <th data-col="occupied_dock_name">Doca Ocupada <span class="sa"></span></th>
         <th data-col="lh_status">Status Linehaul <span class="sa"></span></th>
         <th data-col="queue_status">Status Queue <span class="sa"></span></th>

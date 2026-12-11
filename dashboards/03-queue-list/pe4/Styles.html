@@ -86,20 +86,21 @@ table.main-table th:hover { color: var(--text); }
 table.main-table th.sorted { color: var(--blue); }
 table.main-table td { padding: 8px 10px; border-bottom: 1px solid rgba(42,45,62,.4); vertical-align: middle; white-space: normal; word-break: break-word; }
 /* larguras fixas das 14 colunas */
-table.main-table th:nth-child(1),  table.main-table td:nth-child(1)  { width: 5%;  }  /* Placa */
-table.main-table th:nth-child(2),  table.main-table td:nth-child(2)  { width: 8%;  }  /* Veículo */
-table.main-table th:nth-child(3),  table.main-table td:nth-child(3)  { width: 9%;  }  /* LH # */
-table.main-table th:nth-child(4),  table.main-table td:nth-child(4)  { width: 8%;  }  /* Origem */
-table.main-table th:nth-child(5),  table.main-table td:nth-child(5)  { width: 5%;  }  /* ETA */
-table.main-table th:nth-child(6),  table.main-table td:nth-child(6)  { width: 6%;  }  /* T. desde Chegada */
-table.main-table th:nth-child(7),  table.main-table td:nth-child(7)  { width: 6%;  }  /* T. Espera */
-table.main-table th:nth-child(8),  table.main-table td:nth-child(8)  { width: 6%;  }  /* T. em Espera */
-table.main-table th:nth-child(9),  table.main-table td:nth-child(9)  { width: 6%; text-align:right; }  /* Pacotes */
-table.main-table th:nth-child(10), table.main-table td:nth-child(10) { width: 12%; }  /* Motorista */
-table.main-table th:nth-child(11), table.main-table td:nth-child(11) { width: 7%;  }  /* Doca Atrib. */
-table.main-table th:nth-child(12), table.main-table td:nth-child(12) { width: 8%;  }  /* Doca Ocup. */
-table.main-table th:nth-child(13), table.main-table td:nth-child(13) { width: 7%;  }  /* Status LH */
-table.main-table th:nth-child(14), table.main-table td:nth-child(14) { width: 7%;  }  /* Status Queue */
+table.main-table th:nth-child(1), table.main-table td:nth-child(1) { width: 5%; }  /* Placa */
+table.main-table th:nth-child(2), table.main-table td:nth-child(2) { width: 7%; }  /* Veículo */
+table.main-table th:nth-child(3), table.main-table td:nth-child(3) { width: 9%; }  /* LH # */
+table.main-table th:nth-child(4), table.main-table td:nth-child(4) { width: 8%; }  /* Origem */
+table.main-table th:nth-child(5), table.main-table td:nth-child(5) { width: 5%; }  /* ETA */
+table.main-table th:nth-child(6), table.main-table td:nth-child(6) { width: 6%; }  /* T. desde Chegada */
+table.main-table th:nth-child(7), table.main-table td:nth-child(7) { width: 4%; }  /* Turno */
+table.main-table th:nth-child(8), table.main-table td:nth-child(8) { width: 5%; }  /* T. Espera */
+table.main-table th:nth-child(9), table.main-table td:nth-child(9) { width: 5%; }  /* T. em Espera */
+table.main-table th:nth-child(10), table.main-table td:nth-child(10) { width: 6%; text-align:right; }  /* Pacotes */
+table.main-table th:nth-child(11), table.main-table td:nth-child(11) { width: 11%; }  /* Motorista */
+table.main-table th:nth-child(12), table.main-table td:nth-child(12) { width: 7%; }  /* Perfil */
+table.main-table th:nth-child(13), table.main-table td:nth-child(13) { width: 8%; }  /* Doca Ocup. */
+table.main-table th:nth-child(14), table.main-table td:nth-child(14) { width: 7%; }  /* Status LH */
+table.main-table th:nth-child(15), table.main-table td:nth-child(15) { width: 7%; }  /* Status Queue */
 [data-theme="light"] table.main-table td { border-bottom-color: rgba(226,232,240,.8); }
 table.main-table tr:hover td { background: rgba(255,255,255,.03); }
 table.main-table tr:last-child td { border-bottom: none; }
@@ -186,4 +187,83 @@ table.main-table tbody tr:hover td { background: rgba(59,130,246,.06); }
 
 @media (max-width:1200px) { .stats { grid-template-columns: repeat(3,1fr); } }
 @media (max-width:800px)  { .stats { grid-template-columns: repeat(2,1fr); } .modal-kpis { grid-template-columns: repeat(2,1fr); } }
+
+.mkpi-click { cursor: pointer; transition: border-color .15s, transform .15s; }
+.mkpi-click:hover { border-color: var(--green); transform: translateY(-1px); }
+.tos-busca { background: transparent; border: 1px solid rgba(255,255,255,.15); color: inherit; border-radius: 8px; padding: 5px 10px; font-size: 12px; min-width: 190px; }
+.tos-wrap { max-height: 320px; overflow: auto; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); }
+.tos-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tos-tab th { position: sticky; top: 0; background: #1b1f2a; text-align: left; padding: 7px 10px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.tos-tab td { padding: 6px 10px; border-top: 1px solid rgba(255,255,255,.05); }
+.tos-tab .mono { font-family: ui-monospace, Consolas, monospace; color: var(--green); }
+
+.ops-wrap { display: grid; grid-template-columns: 4fr 3fr; gap: 10px; }
+.ops-bloco { border: 1px solid var(--border2); border-radius: 10px; padding: 10px 8px 8px; }
+.ops-aqui { border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.04); }
+.ops-bloco .modal-section-title { margin-bottom: 2px; }
+.ops-nota { font-size: 10px; color: var(--muted); margin-bottom: 10px; }
+@media (max-width: 640px) { .ops-wrap { grid-template-columns: 1fr; } }
+
+/* ── Aba Operacional (visão para TV, igual ao Stage IN) ── */
+.op-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; padding: 16px 24px 12px; align-items: start; }
+.op-zone-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; border-top: 4px solid var(--accent); overflow: hidden; display: flex; flex-direction: column; }
+.op-zone-hdr { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; }
+.op-zone-name { font-size: 20px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; }
+.op-zone-pill { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: .5px; }
+.op-kpis-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
+.op-kpi { padding: 14px; border-right: 1px solid var(--border); }
+.op-kpi:last-child { border-right: none; }
+.op-kpi-val { font-size: 26px; font-weight: 800; line-height: 1; font-family: monospace; }
+.op-kpi-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-top: 5px; font-weight: 600; }
+.op-fifo-list { background: var(--surface2); }
+.op-fifo-list-hdr { padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); font-weight: 700; }
+.op-fifo-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.op-fifo-row:last-child { border-bottom: none; }
+.op-fifo-row:hover { background: rgba(255,255,255,.03); }
+.op-fifo-rank { font-size: 10px; color: var(--muted); text-align: right; font-family: monospace; }
+.op-fifo-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.op-fifo-rua { font-weight: 700; font-size: 13px; font-family: monospace; }
+.op-fifo-lt { font-size: 10px; color: var(--teal); font-weight: 600; margin-left: 6px; }
+.op-fifo-sub { display: flex; gap: 8px; flex-wrap: wrap; }
+.op-fifo-sub span { font-size: 10px; color: var(--muted); font-family: monospace; white-space: nowrap; }
+.op-fifo-sub strong { color: var(--text); font-weight: 600; }
+.op-fifo-aging { font-family: monospace; font-size: 13px; font-weight: 800; }
+.zone-tab.tab-op-btn { border-left: 1px solid var(--border); margin-left: 8px; padding-left: 20px; }
+@media (min-width: 1600px) { .op-zone-name { font-size: 24px; } .op-kpi-val { font-size: 32px; } }
+
+/* ── Aba Recebidos ── */
+.rec-title { font-size: 16px; font-weight: 800; padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.rec-title span { font-size: 11px; font-weight: 500; color: var(--muted); }
+.rec-table td, .rec-table th { white-space: nowrap; }
+
+/* ── Turno na lista ── */
+.turno-pill { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 6px; font-family: monospace; }
+.turno-T1 { color: #60A5FA; background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.35); }
+.turno-T2 { color: #FBBF24; background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.35); }
+.turno-T3 { color: #A78BFA; background: rgba(167,139,250,.12); border: 1px solid rgba(167,139,250,.35); }
+
+/* Turno só aparece na aba Operacional */
+table.main-table.sem-turno th:nth-child(7), table.main-table.sem-turno td:nth-child(7) { display: none; }
+
+/* Operacional: seletor de turno */
+.op-turnos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 24px 6px; }
+.op-turnos-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-right: 4px; }
+.op-turno-btn { display: flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); font: inherit; opacity: .75; transition: all .15s; }
+.op-turno-btn:hover { opacity: 1; }
+.op-turno-btn.active { opacity: 1; box-shadow: 0 0 0 2px currentColor inset; }
+.op-turno-btn:not([class*="turno-T"]).active { color: var(--accent); }
+.op-turno-nome { font-size: 14px; font-weight: 800; font-family: monospace; }
+.op-turno-faixa { font-size: 10px; color: var(--muted); font-weight: 600; }
+.op-turno-num { font-size: 11px; font-weight: 600; color: var(--text); }
+
+.stats.op-stats { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 900px) { .stats.op-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* Operacional: cards por perfil */
+.op-perfis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 24px 14px; }
+.op-perfil { cursor: pointer; border-left: 3px solid var(--pc); transition: all .15s; }
+.op-perfil:hover { filter: brightness(1.15); }
+.op-perfil.active { box-shadow: 0 0 0 2px var(--pc) inset; }
+@media (max-width: 900px) { .op-perfis { grid-template-columns: repeat(2, 1fr); } }
 </style>

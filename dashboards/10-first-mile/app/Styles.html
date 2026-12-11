@@ -615,7 +615,7 @@ body{background:var(--bg);font-family:var(--sans);font-feature-settings:'cv11','
 
 /* tabelas compactas: todas as colunas cabem na largura da tela */
 .wrap{max-width:1600px}
-.topbar{max-width:1600px}
+.topbar,[data-theme="light"] .topbar{max-width:1600px}   /* tema claro também: senão o topo fica em 1360px, mais curto que o conteúdo */
 table.dt{font-size:15.5px}
 table.dt thead th{padding:12px 10px;white-space:normal;line-height:1.2;font-size:12.5px;vertical-align:bottom}
 table.dt tbody td{padding:12px 10px;white-space:normal;line-height:1.35}

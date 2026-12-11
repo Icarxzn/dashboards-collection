@@ -11,6 +11,7 @@ const CONFIG = {
     { id: 'PE4', nome: 'PE4', base: ['Stage IN PE4'], hc: ['Headcount PE4', 'Headcout PE4'] },
     { id: 'PE2', nome: 'PE2', base: ['Stage IN PE2'], hc: ['Headcount PE2', 'Headcout PE2'] },
   ],
+  TRATATIVA: /tratativa/i,     // group_name das TOs de tratativa (ex.: "EHA - Tratativas")
   DIAS: 45,                      // janela de dias enviada ao painel
   META: { bom: 1, medio: 2 },    // % quebra: <=1 bom, <=2 médio, >2 ruim
   CACHE_SEG: 1500,               // validade do cache; o gatilho renova a cada 10 min
@@ -89,7 +90,7 @@ function garantirGatilho_() {
 function montarDados_() {
   const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   const tz = ss.getSpreadsheetTimeZone();
-  const unidades = CONFIG.UNIDADES.map(u => {
+  const lidas = CONFIG.UNIDADES.map(u => {
     const base = aba_(ss, u.base);
     const hc = aba_(ss, u.hc);
     const dados = base ? lerBase_(base.getDataRange().getValues(), tz) : vazio_();
@@ -99,6 +100,12 @@ function montarDados_() {
     dados.nome = u.nome;
     return dados;
   });
+  // Tratativas (grupo "EHA - Tratativas") ficam separadas: PE4, PE2, Tratativa PE4, Tratativa PE2
+  const eTrat = d => { const set = d.grupos.map(g => CONFIG.TRATATIVA.test(g)); return r => set[r[4]]; };
+  const normais = lidas.map(d => { const t = eTrat(d); return Object.assign({}, d, { rows: d.rows.filter(r => !t(r)) }); });
+  const tratativas = lidas.map(d => { const t = eTrat(d);
+    return Object.assign({}, d, { id: 'TRAT_' + d.id, nome: 'Tratativa ' + d.nome, rows: d.rows.filter(t) }); });
+  const unidades = normais.concat(tratativas);
   return JSON.stringify({
     geradoEm: Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm'),
     meta: CONFIG.META,
