@@ -167,6 +167,8 @@ function openTripModal(tripNumber) {
         <div class="ops-timeline">
           ${opsStep('Chegou',       '📍', dest?.chegada || dest?.ata, !!(dest?.chegada || dest?.ata))}
           ${opsStep('Deslacrado',   '🔓', dest?.unseal_time,   !!dest?.unseal_time)}
+          ${opsStep('1ª BIP',       '📥', dest?.unload_first,  !!dest?.unload_first)}
+          ${opsStep('Última BIP',   '📦', dest?.unload_last,   !!dest?.unload_last)}
           ${opsStep('Fim descarga', '🏁', dest?.unloaded_time, !!dest?.unloaded_time)}
         </div>
       </div>

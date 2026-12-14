@@ -7,6 +7,9 @@
 
 const CONFIG = {
   SHEET_ID: '1YWwbGW_Nn7GzIFDtUxPqKixpKDEoyfCwzHdLmviGUFY',
+  // Stage OUT e Packed sao lidos direto da base SPX "[DB] - Bases SPX PE2 30s" (o IMPORTRANGE da planilha intermediaria travava e congelava os dados).
+  // SHEET_ID continua sendo a planilha propria, onde ficam as Justificativas.
+  ORIGEM_ID: '1T3zq6DtiF--pZjeYFzSo9i-EDEBXIN0yx8VcxsMcXZY',
   ABA_STAGE: 'Stage OUT',
   ABA_SACAS: 'Packed',
   PACK_SACA: /saca/i,   // pack_name que conta como saca
@@ -31,6 +34,11 @@ function include(nome) {
 
 function planilha_() {
   return SpreadsheetApp.openById(CONFIG.SHEET_ID);
+}
+
+/** Base SPX (atualizada a cada 30s): fonte de Stage OUT e Packed */
+function origem_() {
+  return SpreadsheetApp.openById(CONFIG.ORIGEM_ID);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -99,7 +107,7 @@ function doCache_(chave) {
 /** Gatilho de tempo: relê a planilha e deixa tudo pronto no cache. */
 function aquecerCache() {
   Object.keys(MONTADORES).forEach(k => {
-    try { gravarCache_(k, MONTADORES[k]()); } catch (e) { console.warn('aquecerCache ' + k + ': ' + e); }
+    try { const j = MONTADORES[k](); if (j.indexOf('"error"') !== 1) gravarCache_(k, j); } catch (e) { console.warn('aquecerCache ' + k + ': ' + e); }
   });
 }
 
@@ -150,11 +158,13 @@ function garantirGatilho_() {
 
 /** Equivalente ao /api/stage-out: { fetchedAt, list: [ {staging_area_id, ...} ] } */
 function montarStageOut_() {
-  const ss = planilha_();
+  const ss = origem_();
   const sh = ss.getSheetByName(CONFIG.ABA_STAGE);
   if (!sh) return JSON.stringify({ error: 'Aba "' + CONFIG.ABA_STAGE + '" não encontrada' });
   const values = sh.getDataRange().getDisplayValues();
   const head = values[0].map(h => String(h).trim());
+  // A base e reescrita a cada 30s: se pegou a aba vazia, devolve erro (o aquecerCache nao sobrescreve o cache com isso)
+  if (values.length < 2 || !head[0]) return JSON.stringify({ error: 'Aba "' + CONFIG.ABA_STAGE + '" vazia no momento da leitura' });
 
   // Carimbo "Atualizado: dd/MM/yyyy HH:mm:ss" no cabeçalho; sem ele, usa a hora da leitura
   const carimbo = head.map(h => /Atualizado:\s*(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2}:\d{2})/.exec(h)).find(Boolean);
@@ -214,7 +224,7 @@ function getRuaDetail(staging_area_id) {
 
 /** Aba Report: todas as TOs da aba Packed (Saca, Scuttle, Pallet...) */
 function montarReport_() {
-  const ss = planilha_();
+  const ss = origem_();
   const sh = ss.getSheetByName(CONFIG.ABA_SACAS);
   if (!sh) return JSON.stringify({ error: 'Aba "' + CONFIG.ABA_SACAS + '" não encontrada' });
   const values = sh.getDataRange().getValues();
@@ -243,11 +253,11 @@ function montarReport_() {
 }
 
 function lerSacas_() {
-  const ss = planilha_();
+  const ss = origem_();
   const sh = ss.getSheetByName(CONFIG.ABA_SACAS);
   if (!sh) throw new Error('Aba "' + CONFIG.ABA_SACAS + '" não encontrada');
   const values = sh.getDataRange().getValues();
-  if (values.length < 2) return [];
+  if (values.length < 2) throw new Error('Aba "' + CONFIG.ABA_SACAS + '" vazia no momento da leitura');
   const head = values[0].map(h => String(h).trim());
   const c = {};
   ['to_number', 'receiver', 'dest_station_id', 'complete_time', 'quantity', 'pack_name']

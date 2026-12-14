@@ -47,10 +47,10 @@ function planilha_() {
 //  CACHE  (o painel lê daqui; o gatilho aquecerCache renova a cada 1 min)
 // ═══════════════════════════════════════════════════════════════
 const MONTADORES = {
-  queue: () => montarQueue_(),
+  queue2: () => montarQueue_(),   // chave renomeada para forçar remontagem após mudar o formato
 };
 
-function getQueueData() { return doCache_('queue'); }
+function getQueueData() { return doCache_('queue2'); }
 
 function doCache_(chave) {
   const hit = lerCache_(chave);
@@ -225,6 +225,7 @@ function montarQueue_() {
           atd:                 0,
           unload_quantity:     tosDesc,
           unload_last:         desc.ultima,
+          unload_first:        desc.primeira,
           chegada:             ts('lh_chegada_aqui'),
           unseal_time:         ts('lh_deslacrado_aqui'),
           unloaded_time:       ts('lh_fim_descarga_aqui'),
@@ -276,8 +277,8 @@ function lerRecebidas_(tz, diag) {
       const t = seg(iT >= 0 ? r[iT - ini] : '') || seg(pega(a, cA[1])) || 0;
       const item = [t, String(pega(a, cA[0]) || '').trim(), String(pega(a, cA[2]) || '').replace(/^\[[^\]]*\]\s*/, '').trim(), Number(pega(a, cA[3])) || 0];
       if (lt) {
-        const o = out.porLT[lt] || (out.porLT[lt] = { tos: 0, ultima: 0, l: [] });
-        o.tos++; if (t > o.ultima) o.ultima = t;
+        const o = out.porLT[lt] || (out.porLT[lt] = { tos: 0, ultima: 0, primeira: 0, l: [] });
+        o.tos++; if (t > o.ultima) o.ultima = t; if (t && (!o.primeira || t < o.primeira)) o.primeira = t;
         if (t >= corte || !t) o.l.push(item);
       } else if (placa && t >= corte) {
         (out.semLT[placa] = out.semLT[placa] || []).push(item);
@@ -376,14 +377,19 @@ function montarDescarregados_(ss, porFila, v, n, tz) {
 
 /** TOs descarregadas do veículo: as da LT + as sem LT da mesma placa recebidas depois da entrada na fila. */
 function descarregadas_(rec, lt, placa, entrada, comLista) {
-  const o = (lt && rec.porLT[lt]) || { tos: 0, ultima: 0, l: [] };
-  let tos = o.tos, ultima = o.ultima;
+  const o = (lt && rec.porLT[lt]) || { tos: 0, ultima: 0, primeira: 0, l: [] };
+  let tos = o.tos, ultima = o.ultima, primeira = o.primeira || 0;
+  // 1ª BIP: só conta bipes a partir da chegada (até 2 h antes de entrar na fila); bipes antigos da mesma LT ficam de fora
+  if (entrada) {
+    const piso = entrada - 7200;
+    primeira = (o.l || []).reduce((m, x) => (x[0] >= piso && (!m || x[0] < m)) ? x[0] : m, 0);
+  }
   const lista = comLista ? (o.l || []).slice() : null;
   (rec.semLT[String(placa || '').toUpperCase()] || []).forEach(x => {
     const t = Array.isArray(x) ? x[0] : x;
-    if (entrada && t >= entrada) { tos++; if (t > ultima) ultima = t; if (lista) lista.push(Array.isArray(x) ? x : [t, '', '', 0]); }
+    if (entrada && t >= entrada) { tos++; if (t > ultima) ultima = t; if (t && (!primeira || t < primeira)) primeira = t; if (lista) lista.push(Array.isArray(x) ? x : [t, '', '', 0]); }
   });
-  return { tos: tos, ultima: ultima, lista: lista };
+  return { tos: tos, ultima: ultima, primeira: primeira, lista: lista };
 }
 
 /** Chamado pelo modal: TOs descarregadas daquele veículo, da mais recente para a mais antiga. */

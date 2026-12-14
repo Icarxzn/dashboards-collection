@@ -164,6 +164,8 @@ function openTripModal(tripNumber) {
           ${opsStep('Chegou',         '📍', tChegou, !!tChegou)}
           ${tFila && tFila !== tChegou ? opsStep('Entrou na fila', '🕒', tFila, true) : ''}
           ${origin ? opsStep('Deslacrado', '🔓', dest?.unseal_time, !!dest?.unseal_time) : ''}
+          ${!fmq ? opsStep('1ª BIP',    '📥', dest?.unload_first, !!dest?.unload_first) : ''}
+          ${!fmq ? opsStep('Última BIP', '📦', dest?.unload_last,  !!dest?.unload_last)  : ''}
           ${opsStep('Finalizou',      '🏁', tFim, !!tFim)}
         </div>
       </div>`;
